@@ -17,3 +17,6 @@ __pycache__/
 .venv/
 .env
 .cache/
+
+# ingore pdf files
+*.pdf

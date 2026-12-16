@@ -27,6 +27,8 @@ _FIELDS = (
 
 
 def find_fields(detections):
+    # clarification: this is for offline eval
+    # computes the live server A1-A4 metrics without relying on labels
     ordered = sorted(detections, key=lambda d: (d["box"][1], d["box"][0]))
     texts = [normalize(d["text"]) for d in ordered]
     fields = {name: "" for name in _FIELDS}
@@ -36,13 +38,14 @@ def find_fields(detections):
 
     id_idx = None
     best = 14
+    # if line has ≥ 15 digits its the id
     for i, s in enumerate(texts):
         n = digitx_count(s)
         if n >= 15 and n > best:
             best, id_idx = n, i
     if id_idx is not None:
         fields["id_number"] = texts[id_idx]
-
+    # if line contains any of the characters bloew then gender field
     for s in texts:
         if "男" in s or "女" in s:
             fields["gender"] = s[2:] if s.startswith("性别") else s
@@ -50,6 +53,7 @@ def find_fields(detections):
 
     rest = [s for i, s in enumerate(texts) if i != id_idx]
     joined = "".join(rest)
+    # look for anything that looks similar to date
     m = re.search(r"(\d{4})年(\d{1,2})月(\d{1,2})", joined)
     if m:
         fields["birth_year"], fields["birth_month"], fields["birth_day"] = m.group(1), m.group(2), m.group(3)
