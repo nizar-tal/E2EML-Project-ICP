@@ -1,0 +1,13 @@
+# with the help of opus 5.5for syntax
+groups:
+  - name: icp-drift
+    rules:
+      - alert: OCRDriftA4
+        # i found a4 is better indicator
+        # i wrote the line below
+        expr: sum(rate(ocr_assertions_total{check="a4",result="pass"}[2m])) / sum(rate(ocr_assertions_total{check="a4"}[2m])) < 0.63
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A4 pass rate below threshold for 1 minute (input drift?)"

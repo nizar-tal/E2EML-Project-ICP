@@ -156,6 +156,20 @@
           "legendFormat": "avg batch"
         }
       ]
+    },
+    
+    {
+      "id": 8,
+      "title": "Drift alert: A4 pass rate (2-min window)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 24 },
+      "datasource": { "type": "prometheus", "uid": "prom" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(ocr_assertions_total{check=\"a4\",result=\"pass\"}[2m])) / sum(rate(ocr_assertions_total{check=\"a4\"}[2m]))", "legendFormat": "a4 pass rate (2m)" },
+        { "refId": "B", "expr": "vector(0.63)", "legendFormat": "threshold" },
+        { "refId": "C", "expr": "ALERTS{alertname=\"OCRDriftA4\",alertstate=\"firing\"}", "legendFormat": "alert firing (=1)" }
+      ]
     }
   ],
   "refresh": "5s",

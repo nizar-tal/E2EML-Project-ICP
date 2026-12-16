@@ -12,7 +12,8 @@ from datasets import load_dataset
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, "/app/icp")
 import ocr_pb2, ocr_pb2_grpc
-from metrics import normalize
+from metrics import assign_fields, normalize, required_metrics
+from degrade import degrade # for degrading the imgs later
 
 FIELDS = ("id_number", "gender", "birth_year", "birth_month", "birth_day")
 CLS = {0: "name", 1: "gender", 2: "ethnicity", 3: "birth_year",
@@ -68,14 +69,21 @@ async def one_call(stub, card, planned, t0, tag):
         "batch_size": None, "variant": None,
         "a1": None, "a2": None, "a3": None, "a4": None, "all": None,
         "fields": {},
+        "level": card["level"], "correct_fields": None, "nonempty_fields": None,
     }
     try:
+        # resp = await stub.Extract(
+        #     ocr_pb2.CardRequest(card_id=str(idx), image=png), timeout=300)
         resp = await stub.Extract(
-            ocr_pb2.CardRequest(card_id=str(idx), image=png), timeout=300)
+            ocr_pb2.CardRequest(card_id=str(idx), image=png, include_detections=True), timeout=300)
         recv = time.perf_counter() - t0
         t = resp.timing
         a = resp.assertions
         pred = {k: normalize(resp.fields.get(k, "")) for k in FIELDS}
+
+        # nizar - score the results with t1 metric
+        score=required_metrics(assign_fields(json.loads(resp.detections_json),card['ocr']),card['ocr'])
+
         row.update({
             "receive_s": recv, "e2e_ms": (recv - actual) * 1000.0, "status": "ok",
             "queue_ms": t.queue_ms, "preprocess_ms": t.preprocess_ms,
@@ -86,6 +94,7 @@ async def one_call(stub, card, planned, t0, tag):
                 k: {"pred": pred[k], "gt": gt[k], "exact": pred[k] == gt[k]}
                 for k in FIELDS
             },
+            "correct_fields": score["correct_fields"], "nonempty_fields": score["nonempty_fields"],
         })
     except Exception as e:
         recv = time.perf_counter() - t0
@@ -110,13 +119,34 @@ async def run(args):
     uniq = sorted(set(need))
     print(f"preload cards={len(uniq)} requests={n} rev={rev}", flush=True)
     ds = load_dataset("lansinuote/ocr_id_card", split="train", revision=rev)
+    # cache = {}
+    # for idx in uniq:
+    #     row = ds[idx]
+    #     buf = BytesIO()
+    #     Image.fromarray(np.asarray(row["image"].convert("RGB"))).save(buf, format="PNG")
+    #     cache[idx] = {"idx": idx, "png": buf.getvalue(), "gt": gt_fields(row["ocr"])}
+    # cards = [cache[i] for i in need]
+
+    # here i think damaging should be done way before we start timing
+    # so that the switch does not add extra work during the run
+
+    # ------- nizar & opus 5.5 ------
     cache = {}
     for idx in uniq:
         row = ds[idx]
+        ann = json.loads(row["ocr"]) if isinstance(row["ocr"], str) else row["ocr"]
+        cache[idx] = {"idx": idx, "rgb": np.asarray(row["image"].convert("RGB")), "gt": gt_fields(ann), "ocr": ann}
+
+    def to_card(card, level):
+        # damage the image (L0 = unchanged)
         buf = BytesIO()
-        Image.fromarray(np.asarray(row["image"].convert("RGB"))).save(buf, format="PNG")
-        cache[idx] = {"idx": idx, "png": buf.getvalue(), "gt": gt_fields(row["ocr"])}
-    cards = [cache[i] for i in need]
+        Image.fromarray(degrade(card["rgb"], level)).save(buf, format="PNG")
+        return {**card, "png": buf.getvalue(), "level": level}
+
+    cards = [to_card(cache[idx], args.drift_level if planned >= args.drift_after else 0)
+             for idx, planned in zip(need, schedule)]
+
+    # ----------------
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -128,6 +158,7 @@ async def run(args):
     stub = ocr_pb2_grpc.OCRStub(channel)
     tasks = []
     t0 = time.perf_counter()
+    t0_=time.time() # for prometheus
     for i, planned in enumerate(schedule):
         now = time.perf_counter() - t0
         delay = planned - now
@@ -192,6 +223,8 @@ async def run(args):
         "send_lag_max_ms": max(lags) if lags else None,
         "send_lag_ok": (max(lags) < 50.0) if lags else False,
         "wall_s": wall, "pool_size": len(pool),
+        "t0_unix": t0_, "drift_level": args.drift_level,
+        "drift_at_unix": t0_ + args.drift_after if args.drift_level else None,
     }
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False))
     print(json.dumps(summary, indent=2), flush=True)
@@ -213,6 +246,8 @@ def main():
     p.add_argument("--tag", default="run")
     p.add_argument("--slo-ms", type=float, default=None)
     p.add_argument("--splits", default="/app/icp/splits.json")
+    p.add_argument("--drift-level", type=int, default=0)  # 0 = always clean
+    p.add_argument("--drift-after", type=float, default=float("inf"))  # seconds from start
     args = p.parse_args()
     asyncio.run(run(args))
 

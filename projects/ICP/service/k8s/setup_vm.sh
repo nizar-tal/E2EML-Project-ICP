@@ -53,7 +53,7 @@ echo "== OCR =="; kubectl apply -f "$K8S/ocr.yaml"
 kubectl -n "$NS" rollout status deploy/icp-ocr --timeout=300s
 
 echo "== Prometheus + Grafana =="
-kubectl -n "$NS" create configmap prometheus-config --from-file=prometheus.yml="$K8S/prometheus.yml" --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n "$NS" create configmap prometheus-config --from-file=prometheus.yml="$K8S/prometheus.yml" --from-file=alerts.yml="$K8S/alerts.yml" --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n "$NS" create configmap grafana-dashboard --from-file=dashboard.json="$K8S/dashboard.json" --dry-run=client -o yaml | kubectl apply -f -
 kubectl apply -f "$K8S/prometheus.yaml"; kubectl apply -f "$K8S/grafana.yaml"
 kubectl -n "$NS" rollout status deploy/prometheus --timeout=180s

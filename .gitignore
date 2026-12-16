@@ -20,3 +20,5 @@ __pycache__/
 
 # ingore pdf files
 *.pdf
+
+projects/ICP/m3/results

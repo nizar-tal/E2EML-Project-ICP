@@ -29,6 +29,9 @@ def main():
     p.add_argument("--image", default="icp-ocr:dev")
     p.add_argument("--scale-sh", default=os.path.expanduser("~/icp/T3/service/k8s/scale.sh"))
     p.add_argument("--runs-dir", default=os.path.expanduser("~/icp/runs"))
+    # nizar - for degradation
+    p.add_argument("--drift-level", type=int, default=0)
+    p.add_argument("--drift-after", type=float, default=600)
     args = p.parse_args()
 
     runs = Path(args.runs_dir) / args.tag
@@ -63,6 +66,9 @@ def main():
     slo_args = ""
     if args.slo_ms is not None:
         slo_args = f'\n            - --slo-ms\n            - "{args.slo_ms}"'
+    if args.drift_level:
+        slo_args += (f'\n            - --drift-level\n            - "{args.drift_level}"'
+                     f'\n            - --drift-after\n            - "{args.drift_after}"')
     host_out = str(runs.resolve())
     # Shared HF/datasets cache across runs (EasyOCR download once).
     hf_host = Path(os.path.expanduser("~/icp/cache/hf"))
