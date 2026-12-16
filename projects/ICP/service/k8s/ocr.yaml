@@ -8,6 +8,13 @@ spec:
   selector:
     matchLabels:
       app: icp-ocr
+  # t3 - switch with no downtime
+  minReadySeconds: 40
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: "100%"
+      maxUnavailable: 0
   template:
     metadata:
       labels:
@@ -16,6 +23,7 @@ spec:
         prometheus.io/scrape: "true"
         prometheus.io/port: "8000"
     spec:
+      terminationGracePeriodSeconds: 30
       containers:
         - name: ocr
           image: icp-ocr:dev

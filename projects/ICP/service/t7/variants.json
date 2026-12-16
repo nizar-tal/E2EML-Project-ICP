@@ -47,6 +47,23 @@
     ]
   },
   {
+    "name": "blue_tesseract_psm6_repair",
+    "version": "1",
+    "source": "tesseract-ocr/tessdata_fast, release 4.1.0, chi_sim.traineddata",
+    "engine": "tesseract",
+    "language": "chi_sim",
+    "config": "--psm 6",
+    "scale": 1.0,
+    "enhancement": [{"type": "brightness", "amount": 20}, {"type": "contrast", "factor": 1.6}, {"type": "sharpen", "amount": 1}],
+    "channels": [
+      "blue"
+    ],
+    "quantize": false,
+    "artifacts": [
+      "chi_sim.traineddata"
+    ]
+  },
+  {
     "name": "blue_easyocr",
     "group": "original",
     "version": "1",

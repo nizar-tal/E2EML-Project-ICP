@@ -80,6 +80,7 @@ spec:
               PY
               python registry.py upload --variants /app/t7/variants.json --name blue_tesseract_psm6 --model-dir /tmp/models/tess || echo "skip blue_tesseract_psm6"
               python registry.py upload --variants /app/t7/variants.json --name blue_easyocr --model-dir /tmp/models/easy || echo "skip blue_easyocr"
+              python registry.py upload --variants /app/t7/variants.json --name blue_tesseract_psm6_repair --model-dir /tmp/models/tess || echo "skip blue_tesseract_psm6_repair"
       volumes:
         - name: models
           emptyDir: {}

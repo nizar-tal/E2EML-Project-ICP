@@ -5,6 +5,7 @@ import logging
 import os
 import queue
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -226,6 +227,12 @@ def main():
     health_servicer.set("", health_pb2.HealthCheckResponse.SERVING)
     health_servicer.set("icp.OCR", health_pb2.HealthCheckResponse.SERVING)
     log.info("serving on port %s max_batch=%s", port, max_batch)
+    # t3 - mark not ready first, then finish open requests
+    def _stop(sig, frame):
+        health_servicer.set("", health_pb2.HealthCheckResponse.NOT_SERVING)
+        health_servicer.set("icp.OCR", health_pb2.HealthCheckResponse.NOT_SERVING)
+        server.stop(grace=20)
+    signal.signal(signal.SIGTERM, _stop)
     server.wait_for_termination()
 
 
